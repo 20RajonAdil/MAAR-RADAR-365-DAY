@@ -82,9 +82,9 @@ export async function createScene(canvas: HTMLCanvasElement, model: string) {
     const mount = mounts[state.view];
     if (inside()) eye.position.set(state.view === 'cockpit' ? -0.55 : 1.5, 0, state.view === 'cockpit' ? 0.2 : 0);
     else if (mount) eye.position.copy(mount);
-    else eye.position.copy(centre).addScaledVector(dir, -Math.max(size.x, size.z) * 1.3 * 2 ** (-state.zoom / 1.5));
+    else eye.position.copy(centre).addScaledVector(dir, -(Math.max(size.x, size.z) * 1.8 / Math.min(1, canvas.clientWidth / canvas.clientHeight)) * 2 ** (-state.zoom / 1.5));
     eye.lookAt(v.copy(eye.position).add(dir));
-    eye.fov = mount || inside() ? Math.min(100, Math.max(25, 75 - state.zoom * 15)) : 50;
+    eye.fov = mount || inside() ? Math.min(100, Math.max(25, 75 - state.zoom * 15)) : 36.87; // matches the map, so plane and ground share one perspective
     const w = canvas.clientWidth, h = canvas.clientHeight;
     eye.aspect = w / h;
     eye.updateProjectionMatrix();

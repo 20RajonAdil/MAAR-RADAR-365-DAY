@@ -22,10 +22,10 @@ export function controls(box: HTMLElement, changed: () => void, signal: AbortSig
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) { if (before) zoom(Math.log2(spread() / before || 1)); return; }
     camera.yaw += (e.clientX - was.x) * 0.3;
-    camera.el = clamp(camera.el - (e.clientY - was.y) * 0.25, -85, 85);
+    camera.el = clamp(camera.el - (e.clientY - was.y) * 0.25, -85, camera.view === 'chase' ? -6 : 85);
     changed();
   }, { signal });
   for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, e => fingers.delete((e as PointerEvent).pointerId), { signal });
   box.addEventListener('wheel', e => { e.preventDefault(); zoom(-e.deltaY * 0.002); }, { signal, passive: false });
-  return { zoom, busy: () => fingers.size > 0 };
+  return { zoom };
 }

@@ -56,10 +56,7 @@ export async function openWorld(model: string | undefined, get: () => Live | und
     // Point the map and the model the same way for the chosen view.
     const look = () => {
       const alt = last?.alt_baro, feet = typeof alt === 'number' ? alt : 0;
-      box.dataset.view = camera.view;
-      scene?.draw();
       return {
-        bearing: (last?.track ?? 0) + camera.yaw,
         pitch: Math.min(85, Math.max(0, 90 + camera.el)),
         // Zoom out as the plane climbs.
         zoom: 15 - Math.min(5, Math.max(0, feet) / 7000) + camera.zoom - (inside() ? 1 : 0),
@@ -69,8 +66,25 @@ export async function openWorld(model: string | undefined, get: () => Live | und
     if (closed) { scene?.dispose(); return; }
     abort.signal.addEventListener('abort', () => scene?.dispose());
     window.addEventListener('resize', () => scene?.draw(), { signal: abort.signal });
-    const redraw = () => map?.jumpTo(look());
+    // One animation loop moves the map, so zooming or dragging never interrupts the flight.
+    let shown = start, bearing = get()?.track ?? 0, frame = 0, previous = performance.now();
+    const redraw = () => scene?.draw();
     const input = controls(box, redraw, abort.signal);
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const passed = now - previous;
+      if (passed < 32 || !map) return; // about 30 frames a second
+      previous = now;
+      const pos = where();
+      if (!pos) return;
+      // Glide towards each new estimate instead of jumping to it.
+      const ease = 1 - Math.exp(-passed / 700);
+      shown = [shown[0] + (pos[0] - shown[0]) * ease, shown[1] + (pos[1] - shown[1]) * ease];
+      bearing += ((((last?.track ?? bearing) - bearing) % 360 + 540) % 360 - 180) * ease;
+      const view = look();
+      map.jumpTo({ center: shown, ...view, bearing: bearing + camera.yaw });
+    };
+    abort.signal.addEventListener('abort', () => cancelAnimationFrame(frame));
     const buttons = (Object.keys(labels) as View[]).map(view => button(labels[view], () => {
       scene?.select(view);
       buttons.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === labels[view])));
@@ -81,14 +95,12 @@ export async function openWorld(model: string | undefined, get: () => Live | und
     button('Zoom in', () => input.zoom(0.5));
     button('Zoom out', () => input.zoom(-0.5));
     const update = () => {
-      const pos = where();
-      if (!pos || !map || input.busy()) return;
       const alt = last?.alt_baro, feet = typeof alt === 'number' ? alt : 0;
-      map.easeTo({ center: pos, ...look(), duration: 1000, easing: t => t, essential: true });
       hud.textContent = `${alt === 'ground' ? 'On ground' : `${feet.toLocaleString()} ft`}, ${Math.round(last?.gs ?? 0)} kt, heading ${Math.round(last?.track ?? 0)}°${model ? '' : ' (A320 stand-in)'}`;
     };
     update();
     timer = window.setInterval(update, 1000);
+    frame = requestAnimationFrame(tick);
   } catch (error) {
     hud.textContent = `View could not load: ${error instanceof Error ? error.message : String(error)}`;
   }
