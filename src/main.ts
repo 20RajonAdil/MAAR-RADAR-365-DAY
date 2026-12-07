@@ -20,6 +20,23 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 const planes = new Map<string, Entry>();
 const trail = L.polyline([], { color: '#ffb703', weight: 2 }).addTo(map);
 let selected: string | null = null;
+let tracking = false;
+let ends: [L.LatLngTuple, L.LatLngTuple] | null = null; // origin, destination of the selected flight
+const path = L.polyline([], { color: '#fff', weight: 2, dashArray: '6 8' }).addTo(map);
+
+function drawPath() {
+  const e = selected ? planes.get(selected) : undefined;
+  path.setLatLngs(e && ends ? [ends[0], e.marker.getLatLng(), ends[1]] : []);
+}
+
+function setTracking(on: boolean) {
+  tracking = on;
+  $('#track').textContent = on ? 'Stop tracking' : 'Track this flight';
+  applyFilter();
+  const e = selected ? planes.get(selected) : undefined;
+  if (on && e) map.setView(e.marker.getLatLng(), Math.max(map.getZoom(), 7));
+  else refresh();
+}
 
 const name = (a: Aircraft) => a.flight?.trim() || a.r || a.hex.toUpperCase();
 const colour = (a: Aircraft) =>
@@ -36,7 +53,7 @@ function applyFilter() {
   const q = $<HTMLInputElement>('#search').value.trim().toLowerCase();
   let shown = 0;
   for (const { data: a, marker } of planes.values()) {
-    const hit = !q || [name(a), a.r, a.t, a.hex].some(v => v?.toLowerCase().includes(q));
+    const hit = tracking ? a.hex === selected : !q || [name(a), a.r, a.t, a.hex].some(v => v?.toLowerCase().includes(q));
     if (hit) { marker.addTo(map); shown++; } else marker.remove();
   }
   return shown;
@@ -67,6 +84,9 @@ function details() {
 async function select(hex: string | null) {
   const previous = selected;
   selected = hex;
+  ends = null;
+  drawPath();
+  if (tracking) setTracking(false);
   for (const id of [previous, hex]) {
     const e = id ? planes.get(id) : undefined;
     if (e) e.marker.setIcon(icon(e.data));
@@ -80,6 +100,10 @@ async function select(hex: string | null) {
     const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`);
     const route = res.ok ? (await res.json()).response?.flightroute : undefined;
     if (selected !== hex) return;
+    if (route) {
+      ends = [[route.origin.latitude, route.origin.longitude], [route.destination.latitude, route.destination.longitude]];
+      drawPath();
+    }
     $('#route').textContent = route
       ? `${route.origin.municipality} (${route.origin.iata_code}) to ${route.destination.municipality} (${route.destination.iata_code})`
       : 'Route not available';
@@ -90,7 +114,8 @@ let busy = false, timer = 0;
 async function refresh() {
   if (busy || document.hidden) return;
   busy = true;
-  const c = map.getCenter().wrap();
+  const followed = tracking && selected ? planes.get(selected) : undefined;
+  const c = (followed?.marker.getLatLng() ?? map.getCenter()).wrap();
   const radius = Math.ceil(map.distance(map.getCenter(), map.getBounds().getNorthEast()) / 1852);
   try {
     const res = await fetch(`/api/flights?lat=${c.lat}&lon=${c.lng}&r=${radius}`);
@@ -109,10 +134,15 @@ async function refresh() {
       e.trail = [...e.trail.slice(-59), pos];
       e.marker.setLatLng(pos).setIcon(icon(a));
     }
-    for (const [hex, e] of planes) if (now - e.seen > 30000) { e.marker.remove(); planes.delete(hex); }
+    for (const [hex, e] of planes) if (now - e.seen > 30000 && !(tracking && hex === selected)) { e.marker.remove(); planes.delete(hex); }
     const shown = applyFilter();
     details();
-    $('#status').textContent = `${shown} aircraft${radius > 250 ? ' (zoom in for full coverage)' : ''}, updated ${new Date().toLocaleTimeString('en-GB')}`;
+    drawPath();
+    const target = tracking && selected ? planes.get(selected) : undefined;
+    if (target) map.panTo(target.marker.getLatLng());
+    $('#status').textContent = target
+      ? now - target.seen > 30000 ? `Signal lost for ${name(target.data)}` : `Tracking ${name(target.data)}`
+      : `${shown} aircraft${radius > 250 ? ' (zoom in for full coverage)' : ''}, updated ${new Date().toLocaleTimeString('en-GB')}`;
   } catch {
     $('#status').textContent = 'Flight data unavailable. Retrying shortly.';
   } finally { busy = false; }
@@ -124,6 +154,7 @@ $('#locate').addEventListener('click', () => navigator.geolocation.getCurrentPos
   p => map.setView([p.coords.latitude, p.coords.longitude], 9),
   () => { $('#status').textContent = 'Location blocked. Allow it in your browser settings.'; },
 ));
-map.on('moveend', () => { clearTimeout(timer); timer = window.setTimeout(refresh, 600); });
+$('#track').addEventListener('click', () => setTracking(!tracking));
+map.on('moveend', () => { if (tracking) return; clearTimeout(timer); timer = window.setTimeout(refresh, 600); });
 setInterval(refresh, 8000);
 refresh();
