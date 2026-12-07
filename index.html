@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MAAR Radar 365</title>
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" rel="stylesheet">
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
 </head>
 <body>
 <div id="map"></div>
@@ -14,7 +15,7 @@
   <p id="status" role="status">Loading aircraft…</p>
   <div class="legend"><span>Ground</span><i></i><span>40,000 ft</span></div>
 </header>
-<aside id="panel" hidden><button id="close" aria-label="Close">✕</button><h2></h2><div id="photo"></div><p id="route"></p><button id="track">Track this flight</button> <button id="getTimes">Show departure and arrival times</button><p id="times"></p><dl></dl></aside>
+<aside id="panel" hidden><button id="close" aria-label="Close">✕</button><h2></h2><div id="photo"></div><p id="route"></p><p id="slope"></p><div id="model"></div><button id="track">Track this flight</button> <button id="getTimes">Show departure and arrival times</button><p id="times"></p><dl></dl></aside>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

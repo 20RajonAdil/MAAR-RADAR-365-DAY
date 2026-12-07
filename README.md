@@ -13,3 +13,6 @@ Coverage is up to 250 nautical miles around the map centre. adsb.fi and airplane
 
 ## Departure and arrival times
 Subscribe to AeroDataBox on RapidAPI (free Basic plan, limited monthly quota), add the key in Vercel as `AERODATABOX_KEY`, then redeploy.
+
+## Credits
+3D models: Flightradar24/fr24-3d-models (GPLv2, see public/models). Runways: OurAirports (public domain).

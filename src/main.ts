@@ -3,10 +3,12 @@ import 'leaflet/dist/leaflet.css';
 import './style.css';
 import { shape } from './shapes';
 import { showExtras } from './extras';
+import { glideSlope } from './approach';
+import { showModel } from './model';
 
 interface Aircraft {
   hex: string; lat?: number; lon?: number; flight?: string; r?: string; t?: string;
-  alt_baro?: number | 'ground'; gs?: number; track?: number; baro_rate?: number; squawk?: string;
+  alt_baro?: number | 'ground'; nav_qnh?: number; gs?: number; track?: number; baro_rate?: number; squawk?: string;
 }
 interface Entry { data: Aircraft; marker: L.Marker; seen: number; trail: L.LatLng[] }
 
@@ -66,6 +68,8 @@ function details() {
   if (!entry) return;
   const a = entry.data;
   $('#panel h2').textContent = name(a);
+  showModel(a.t);
+  glideSlope(a).then(text => { if (selected === a.hex) $('#slope').textContent = text; });
   const rows: [string, string][] = [
     ['Registration', a.r ?? 'Unknown'], ['Type', a.t ?? 'Unknown'],
     ['Altitude', a.alt_baro === 'ground' ? 'On ground' : a.alt_baro != null ? `${a.alt_baro.toLocaleString()} ft` : 'Unknown'],
@@ -92,6 +96,7 @@ async function select(hex: string | null) {
     if (e) e.marker.setIcon(icon(e.data));
   }
   $('#route').textContent = '';
+  $('#slope').textContent = '';
   details();
   const callsign = hex ? planes.get(hex)?.data.flight?.trim() : undefined;
   if (hex) showExtras(hex, callsign ?? '');
