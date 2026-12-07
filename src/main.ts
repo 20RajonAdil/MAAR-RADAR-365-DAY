@@ -1,6 +1,8 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
+import { shape } from './shapes';
+import { showExtras } from './extras';
 
 interface Aircraft {
   hex: string; lat?: number; lon?: number; flight?: string; r?: string; t?: string;
@@ -22,10 +24,13 @@ let selected: string | null = null;
 const name = (a: Aircraft) => a.flight?.trim() || a.r || a.hex.toUpperCase();
 const colour = (a: Aircraft) =>
   `hsl(${30 + Math.min(1, Math.max(0, Number(a.alt_baro) || 0) / 40000) * 240} 95% 60%)`;
-const icon = (a: Aircraft) => L.divIcon({
-  className: `plane${a.hex === selected ? ' sel' : ''}`, iconSize: [26, 26],
-  html: `<svg width="26" height="26" viewBox="0 0 24 24" style="transform:rotate(${Number(a.track) || 0}deg)" fill="${colour(a)}"><path d="M12 1l2 3v5l9 5v3l-9-3v5l3 2v2l-5-1-5 1v-2l3-2v-5l-9 3v-3l9-5V4z"/></svg>`,
-});
+const icon = (a: Aircraft) => {
+  const { size, body } = shape(a.t);
+  return L.divIcon({
+    className: `plane${a.hex === selected ? ' sel' : ''}`, iconSize: [size, size],
+    html: `<svg width="${size}" height="${size}" viewBox="-50 -50 100 100" style="transform:rotate(${Number(a.track) || 0}deg);color:${colour(a)}" fill="currentColor">${body}</svg>`,
+  });
+};
 
 function applyFilter() {
   const q = $<HTMLInputElement>('#search').value.trim().toLowerCase();
@@ -69,6 +74,7 @@ async function select(hex: string | null) {
   $('#route').textContent = '';
   details();
   const callsign = hex ? planes.get(hex)?.data.flight?.trim() : undefined;
+  if (hex) showExtras(hex, callsign ?? '');
   if (!callsign) return;
   try {
     const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`);

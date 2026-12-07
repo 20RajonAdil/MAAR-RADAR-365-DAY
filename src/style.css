@@ -15,3 +15,6 @@ aside{right:12px;bottom:24px;width:min(300px,calc(100vw - 24px))}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0 0}dd{margin:0;text-align:right}
 .plane{background:none;border:0}.plane svg{display:block;stroke:#06121f;stroke-width:1}
 .plane.sel svg{stroke:#fff;stroke-width:2}
+.plane svg{stroke-width:3}.plane.sel svg{stroke-width:5}
+aside{max-height:75vh;overflow:auto}#photo img{display:block;width:100%;border-radius:5px;margin-top:8px}
+#photo a{color:inherit;font-size:11px}#times{white-space:pre-wrap}

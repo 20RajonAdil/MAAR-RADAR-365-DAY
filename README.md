@@ -10,3 +10,6 @@ Import this repo into Vercel and press Deploy. `api/flights.ts` needs Vercel, so
 
 ## Notes
 Coverage is up to 250 nautical miles around the map centre. adsb.fi and airplanes.live are for non-commercial use.
+
+## Departure and arrival times
+Subscribe to AeroDataBox on RapidAPI (free Basic plan, limited monthly quota), add the key in Vercel as `AERODATABOX_KEY`, then redeploy.
