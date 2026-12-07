@@ -21,3 +21,6 @@ aside{max-height:75vh;overflow:auto}#photo img{display:block;width:100%;border-r
 #slope{white-space:pre-wrap}model-viewer{width:100%;height:180px;background:#1d3a59;border-radius:5px;margin:8px 0}
 #world{position:fixed;inset:0;z-index:2000;background:#000}.back,.hud{position:absolute;z-index:1;left:12px}.back{top:12px}.hud{top:56px;margin:0;text-shadow:0 1px 3px #000}
 .in3d #panel,.in3d header,.in3d #map{display:none}
+#world{background:#7fb2e5}#world .ground{position:absolute;inset:0}
+#world .chase{position:absolute;left:50%;top:50%;width:min(420px,90vw);height:260px;transform:translate(-50%,-55%);background:none;pointer-events:none}
+.back,.hud{z-index:2}

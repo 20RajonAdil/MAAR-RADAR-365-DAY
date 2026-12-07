@@ -16,4 +16,4 @@ Subscribe to AeroDataBox on RapidAPI (free Basic plan, limited monthly quota), a
 
 ## Credits
 3D models: Flightradar24/fr24-3d-models (GPLv2, see public/models). Runways: OurAirports (public domain).
-3D world: CesiumJS (Apache 2.0). Imagery and terrain: Esri, subject to Esri terms of use.
+Chase view: MapLibre GL JS (BSD-3). Imagery: Esri, subject to Esri terms of use.
