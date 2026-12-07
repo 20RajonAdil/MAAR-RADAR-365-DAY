@@ -4,11 +4,12 @@ import './style.css';
 import { shape } from './shapes';
 import { showExtras } from './extras';
 import { glideSlope } from './approach';
-import { showModel } from './model';
+import { showModel, modelId } from './model';
+import { openWorld, closeWorld } from './world';
 
 interface Aircraft {
   hex: string; lat?: number; lon?: number; flight?: string; r?: string; t?: string;
-  alt_baro?: number | 'ground'; nav_qnh?: number; gs?: number; track?: number; baro_rate?: number; squawk?: string;
+  alt_baro?: number | 'ground'; nav_qnh?: number; alt_geom?: number; gs?: number; track?: number; baro_rate?: number; squawk?: string;
 }
 interface Entry { data: Aircraft; marker: L.Marker; seen: number; trail: L.LatLng[] }
 
@@ -154,11 +155,18 @@ async function refresh() {
 }
 
 $('#search').addEventListener('input', applyFilter);
-$('#close').addEventListener('click', () => select(null));
+$('#close').addEventListener('click', () => { closeWorld(); select(null); });
 $('#locate').addEventListener('click', () => navigator.geolocation.getCurrentPosition(
   p => map.setView([p.coords.latitude, p.coords.longitude], 9),
   () => { $('#status').textContent = 'Location blocked. Allow it in your browser settings.'; },
 ));
+$('#open3d').addEventListener('click', () => {
+  const hex = selected;
+  if (!hex) return;
+  const wasTracking = tracking;
+  if (!wasTracking) setTracking(true);
+  openWorld(modelId(planes.get(hex)?.data.t), () => planes.get(hex)?.data, () => { if (!wasTracking) setTracking(false); });
+});
 $('#track').addEventListener('click', () => setTracking(!tracking));
 map.on('moveend', () => { if (tracking) return; clearTimeout(timer); timer = window.setTimeout(refresh, 600); });
 setInterval(refresh, 8000);

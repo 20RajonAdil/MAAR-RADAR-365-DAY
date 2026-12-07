@@ -7,6 +7,8 @@ const alias: Record<string, string> = {
   C550: 'citation', C56X: 'citation', EC35: 'heli', EC45: 'heli', A139: 'heli',
 };
 let shown = '';
+export const modelId = (type = '') => { const id = alias[type] ?? type.toLowerCase(); return have.has(id) ? id : undefined; };
+
 export function showModel(type = '') {
   const id = alias[type] ?? type.toLowerCase();
   const box = document.querySelector<HTMLElement>('#model')!;
