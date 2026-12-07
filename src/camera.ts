@@ -1,16 +1,9 @@
 // Camera views and drag / pinch / wheel controls for the chase view.
-export type View = 'chase' | 'side' | 'front' | 'top' | 'cockpit' | 'window';
-export const labels: Record<View, string> = { chase: 'Chase', side: 'Side', front: 'Front', top: 'Top', cockpit: 'Cockpit', window: 'Passenger' };
-// azimuth: degrees round the plane from behind. tilt: 0 looks straight down.
-const presets: Record<View, [azimuth: number, tilt: number]> = {
-  chase: [0, 72], side: [90, 75], front: [180, 74], top: [0, 5], cockpit: [0, 82], window: [-90, 76],
-};
-export const camera = { view: 'chase' as View, azimuth: 0, tilt: 72, zoom: 0 };
-export const inside = () => camera.view === 'cockpit' || camera.view === 'window';
-export function setView(view: View) {
-  const [azimuth, tilt] = presets[view];
-  Object.assign(camera, { view, azimuth, tilt, zoom: 0 });
-}
+export type View = 'chase' | 'left' | 'right' | 'tail' | 'gear' | 'cockpit' | 'cabin';
+export const labels: Record<View, string> = { chase: 'Chase', left: 'Left wingtip', right: 'Right wingtip', tail: 'Tail', gear: 'Landing gear', cockpit: 'Cockpit', cabin: 'Passenger' };
+// yaw: degrees clockwise from the nose. el: degrees above level.
+export const camera = { view: 'chase' as View, yaw: 0, el: -15, zoom: 0 };
+export const inside = () => camera.view === 'cockpit' || camera.view === 'cabin';
 
 export function controls(box: HTMLElement, changed: () => void, signal: AbortSignal) {
   const fingers = new Map<number, { x: number; y: number }>();
@@ -28,8 +21,8 @@ export function controls(box: HTMLElement, changed: () => void, signal: AbortSig
     const before = fingers.size === 2 ? spread() : 0;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) { if (before) zoom(Math.log2(spread() / before || 1)); return; }
-    camera.azimuth -= (e.clientX - was.x) * 0.35;
-    camera.tilt = clamp(camera.tilt - (e.clientY - was.y) * 0.25, inside() ? 55 : 5, 84);
+    camera.yaw += (e.clientX - was.x) * 0.3;
+    camera.el = clamp(camera.el - (e.clientY - was.y) * 0.25, -85, 85);
     changed();
   }, { signal });
   for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, e => fingers.delete((e as PointerEvent).pointerId), { signal });

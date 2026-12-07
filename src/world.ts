@@ -1,6 +1,8 @@
 // Lightweight chase view: a tilted MapLibre satellite map (BSD-3) with the plane model held in front.
 // No terrain or 3D globe, so it stays usable on low-end devices.
-import { camera, controls, inside, labels, setView, type View } from './camera';
+import { camera, controls, inside, labels, type View } from './camera';
+
+import { createScene } from './scene';
 
 interface Live { lat?: number; lon?: number; track?: number; gs?: number; alt_baro?: number | 'ground' }
 let close: (() => void) | undefined;
@@ -11,15 +13,8 @@ export async function openWorld(model: string | undefined, get: () => Live | und
   const ground = Object.assign(document.createElement('div'), { className: 'ground' });
   const back = Object.assign(document.createElement('button'), { textContent: 'Back to map', className: 'back' });
   const hud = Object.assign(document.createElement('p'), { textContent: 'Loading view…', className: 'hud' });
-  const plane = document.createElement('model-viewer');
-  plane.className = 'chase';
-  plane.setAttribute('src', `/models/${model ?? 'a320'}.glb`);
-  plane.setAttribute('min-camera-orbit', 'auto 0deg 40%');
-  plane.setAttribute('max-camera-orbit', 'auto 100deg 900%');
-  plane.setAttribute('interaction-prompt', 'none');
-  plane.setAttribute('alt', 'Selected aircraft seen from behind');
+  const plane = Object.assign(document.createElement('canvas'), { className: 'chase' });
   let map: import('maplibre-gl').Map | undefined, timer = 0, closed = false;
-  const frame = Object.assign(document.createElement('div'), { className: 'frame' });
   const bar = Object.assign(document.createElement('div'), { className: 'views' });
   const abort = new AbortController();
   const button = (text: string, act: () => void) => {
@@ -27,8 +22,7 @@ export async function openWorld(model: string | undefined, get: () => Live | und
     bar.append(b);
     return b;
   };
-  setView('chase');
-  box.replaceChildren(ground, plane, frame, back, hud, bar);
+  box.replaceChildren(ground, plane, back, hud, bar);
   box.hidden = false;
   close = () => { closed = true; abort.abort(); clearInterval(timer); map?.remove(); box.hidden = true; box.replaceChildren(); close = undefined; onClose(); };
   back.onclick = () => close?.();
@@ -63,21 +57,26 @@ export async function openWorld(model: string | undefined, get: () => Live | und
     const look = () => {
       const alt = last?.alt_baro, feet = typeof alt === 'number' ? alt : 0;
       box.dataset.view = camera.view;
-      plane.setAttribute('camera-orbit', `${camera.azimuth}deg ${camera.tilt}deg ${105 * 2 ** (-camera.zoom / 1.5)}%`);
+      scene?.draw();
       return {
-        bearing: (last?.track ?? 0) - camera.azimuth,
-        pitch: camera.tilt,
+        bearing: (last?.track ?? 0) + camera.yaw,
+        pitch: Math.min(85, Math.max(0, 90 + camera.el)),
         // Zoom out as the plane climbs.
         zoom: 15 - Math.min(5, Math.max(0, feet) / 7000) + camera.zoom - (inside() ? 1 : 0),
       };
     };
+    const scene = await createScene(plane, model ?? 'a320').catch(() => { hud.textContent = '3D model could not load'; return undefined; });
+    if (closed) { scene?.dispose(); return; }
+    abort.signal.addEventListener('abort', () => scene?.dispose());
+    window.addEventListener('resize', () => scene?.draw(), { signal: abort.signal });
     const redraw = () => map?.jumpTo(look());
     const input = controls(box, redraw, abort.signal);
     const buttons = (Object.keys(labels) as View[]).map(view => button(labels[view], () => {
-      setView(view);
+      scene?.select(view);
       buttons.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === labels[view])));
       redraw();
     }));
+    scene?.select('chase');
     buttons[0].setAttribute('aria-pressed', 'true');
     button('Zoom in', () => input.zoom(0.5));
     button('Zoom out', () => input.zoom(-0.5));

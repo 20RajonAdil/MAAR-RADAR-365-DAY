@@ -27,10 +27,4 @@ aside{max-height:75vh;overflow:auto}#photo img{display:block;width:100%;border-r
 #world{touch-action:none;cursor:grab}
 .views{position:absolute;z-index:2;bottom:32px;left:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .views [aria-pressed=true]{background:var(--amber);color:var(--ink)}
-.frame{position:absolute;inset:0;z-index:1;pointer-events:none;display:none}
-[data-view=cockpit] .chase,[data-view=window] .chase{display:none}
-/* Drawn cockpit: windscreen posts and instrument panel */
-[data-view=cockpit] .frame{display:block;border-top:6vh solid #1b1f24;border-bottom:30vh solid #262b31;
-  background:linear-gradient(90deg,#1b1f24 4%,transparent 4% 49%,#1b1f24 49% 51%,transparent 51% 96%,#1b1f24 96%)}
-/* Drawn cabin wall with an oval window */
-[data-view=window] .frame{display:block;inset:14vh 12vw 18vh;border-radius:45%;border:10px solid #aeb4bb;box-shadow:0 0 0 100vmax #d7dade}
+#world canvas.chase{left:0;top:0;width:100%;height:100%;transform:none}
