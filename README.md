@@ -1,0 +1,12 @@
+# MAAR Radar 365
+Live flight tracker (TypeScript, Vite, Leaflet). Free ADS-B data, no API keys.
+
+## Deploy
+Import this repo into Vercel and press Deploy. `api/flights.ts` needs Vercel, so GitHub Pages will not work.
+
+## Run locally
+    npm install
+    npx vercel dev
+
+## Notes
+Coverage is up to 250 nautical miles around the map centre. adsb.fi and airplanes.live are for non-commercial use.

@@ -1,0 +1,123 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import './style.css';
+
+interface Aircraft {
+  hex: string; lat?: number; lon?: number; flight?: string; r?: string; t?: string;
+  alt_baro?: number | 'ground'; gs?: number; track?: number; baro_rate?: number; squawk?: string;
+}
+interface Entry { data: Aircraft; marker: L.Marker; seen: number; trail: L.LatLng[] }
+
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const map = L.map('map', { worldCopyJump: true, minZoom: 4 }).setView([52.48, -1.89], 8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '© OpenStreetMap contributors | Flight data: adsb.lol (ODbL), adsb.fi, airplanes.live | Routes: adsbdb',
+}).addTo(map);
+
+const planes = new Map<string, Entry>();
+const trail = L.polyline([], { color: '#ffb703', weight: 2 }).addTo(map);
+let selected: string | null = null;
+
+const name = (a: Aircraft) => a.flight?.trim() || a.r || a.hex.toUpperCase();
+const colour = (a: Aircraft) =>
+  `hsl(${30 + Math.min(1, Math.max(0, Number(a.alt_baro) || 0) / 40000) * 240} 95% 60%)`;
+const icon = (a: Aircraft) => L.divIcon({
+  className: `plane${a.hex === selected ? ' sel' : ''}`, iconSize: [26, 26],
+  html: `<svg width="26" height="26" viewBox="0 0 24 24" style="transform:rotate(${Number(a.track) || 0}deg)" fill="${colour(a)}"><path d="M12 1l2 3v5l9 5v3l-9-3v5l3 2v2l-5-1-5 1v-2l3-2v-5l-9 3v-3l9-5V4z"/></svg>`,
+});
+
+function applyFilter() {
+  const q = $<HTMLInputElement>('#search').value.trim().toLowerCase();
+  let shown = 0;
+  for (const { data: a, marker } of planes.values()) {
+    const hit = !q || [name(a), a.r, a.t, a.hex].some(v => v?.toLowerCase().includes(q));
+    if (hit) { marker.addTo(map); shown++; } else marker.remove();
+  }
+  return shown;
+}
+
+function details() {
+  const entry = selected ? planes.get(selected) : undefined;
+  $('#panel').hidden = !entry;
+  trail.setLatLngs(entry?.trail ?? []);
+  if (!entry) return;
+  const a = entry.data;
+  $('#panel h2').textContent = name(a);
+  const rows: [string, string][] = [
+    ['Registration', a.r ?? 'Unknown'], ['Type', a.t ?? 'Unknown'],
+    ['Altitude', a.alt_baro === 'ground' ? 'On ground' : a.alt_baro != null ? `${a.alt_baro.toLocaleString()} ft` : 'Unknown'],
+    ['Ground speed', a.gs != null ? `${Math.round(a.gs)} kt` : 'Unknown'],
+    ['Heading', a.track != null ? `${Math.round(a.track)}°` : 'Unknown'],
+    ['Vertical rate', a.baro_rate != null ? `${a.baro_rate} ft/min` : 'Unknown'],
+    ['Squawk', a.squawk ?? 'Unknown'], ['ICAO hex', a.hex.toUpperCase()],
+  ];
+  $('#panel dl').replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = k; dd.textContent = v;
+    return [dt, dd];
+  }));
+}
+
+async function select(hex: string | null) {
+  const previous = selected;
+  selected = hex;
+  for (const id of [previous, hex]) {
+    const e = id ? planes.get(id) : undefined;
+    if (e) e.marker.setIcon(icon(e.data));
+  }
+  $('#route').textContent = '';
+  details();
+  const callsign = hex ? planes.get(hex)?.data.flight?.trim() : undefined;
+  if (!callsign) return;
+  try {
+    const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`);
+    const route = res.ok ? (await res.json()).response?.flightroute : undefined;
+    if (selected !== hex) return;
+    $('#route').textContent = route
+      ? `${route.origin.municipality} (${route.origin.iata_code}) to ${route.destination.municipality} (${route.destination.iata_code})`
+      : 'Route not available';
+  } catch { if (selected === hex) $('#route').textContent = 'Route lookup failed'; }
+}
+
+let busy = false, timer = 0;
+async function refresh() {
+  if (busy || document.hidden) return;
+  busy = true;
+  const c = map.getCenter().wrap();
+  const radius = Math.ceil(map.distance(map.getCenter(), map.getBounds().getNorthEast()) / 1852);
+  try {
+    const res = await fetch(`/api/flights?lat=${c.lat}&lon=${c.lng}&r=${radius}`);
+    if (!res.ok) throw new Error(String(res.status));
+    const { ac } = (await res.json()) as { ac: Aircraft[] };
+    const now = Date.now();
+    for (const a of ac) {
+      if (a.lat == null || a.lon == null) continue;
+      const pos = L.latLng(a.lat, a.lon);
+      let e = planes.get(a.hex);
+      if (!e) {
+        e = { data: a, seen: now, trail: [], marker: L.marker(pos).on('click', () => select(a.hex)) };
+        planes.set(a.hex, e);
+      }
+      e.data = a; e.seen = now;
+      e.trail = [...e.trail.slice(-59), pos];
+      e.marker.setLatLng(pos).setIcon(icon(a));
+    }
+    for (const [hex, e] of planes) if (now - e.seen > 30000) { e.marker.remove(); planes.delete(hex); }
+    const shown = applyFilter();
+    details();
+    $('#status').textContent = `${shown} aircraft${radius > 250 ? ' (zoom in for full coverage)' : ''}, updated ${new Date().toLocaleTimeString('en-GB')}`;
+  } catch {
+    $('#status').textContent = 'Flight data unavailable. Retrying shortly.';
+  } finally { busy = false; }
+}
+
+$('#search').addEventListener('input', applyFilter);
+$('#close').addEventListener('click', () => select(null));
+$('#locate').addEventListener('click', () => navigator.geolocation.getCurrentPosition(
+  p => map.setView([p.coords.latitude, p.coords.longitude], 9),
+  () => { $('#status').textContent = 'Location blocked. Allow it in your browser settings.'; },
+));
+map.on('moveend', () => { clearTimeout(timer); timer = window.setTimeout(refresh, 600); });
+setInterval(refresh, 8000);
+refresh();

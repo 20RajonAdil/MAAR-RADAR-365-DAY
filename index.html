@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAAR Radar 365</title>
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="map"></div>
+<header>
+  <h1>MAAR Radar 365</h1>
+  <input id="search" type="search" placeholder="Filter by callsign, reg or type" aria-label="Filter aircraft">
+  <button id="locate">My location</button>
+  <p id="status" role="status">Loading aircraft…</p>
+  <div class="legend"><span>Ground</span><i></i><span>40,000 ft</span></div>
+</header>
+<aside id="panel" hidden><button id="close" aria-label="Close">✕</button><h2></h2><p id="route"></p><dl></dl></aside>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
