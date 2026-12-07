@@ -1,5 +1,7 @@
 // Lightweight chase view: a tilted MapLibre satellite map (BSD-3) with the plane model held in front.
 // No terrain or 3D globe, so it stays usable on low-end devices.
+import { camera, controls, inside, labels, setView, type View } from './camera';
+
 interface Live { lat?: number; lon?: number; track?: number; gs?: number; alt_baro?: number | 'ground' }
 let close: (() => void) | undefined;
 
@@ -12,13 +14,23 @@ export async function openWorld(model: string | undefined, get: () => Live | und
   const plane = document.createElement('model-viewer');
   plane.className = 'chase';
   plane.setAttribute('src', `/models/${model ?? 'a320'}.glb`);
-  plane.setAttribute('camera-orbit', '0deg 74deg 105%'); // from behind and slightly above
+  plane.setAttribute('min-camera-orbit', 'auto 0deg 40%');
+  plane.setAttribute('max-camera-orbit', 'auto 100deg 900%');
   plane.setAttribute('interaction-prompt', 'none');
   plane.setAttribute('alt', 'Selected aircraft seen from behind');
   let map: import('maplibre-gl').Map | undefined, timer = 0, closed = false;
-  box.replaceChildren(ground, plane, back, hud);
+  const frame = Object.assign(document.createElement('div'), { className: 'frame' });
+  const bar = Object.assign(document.createElement('div'), { className: 'views' });
+  const abort = new AbortController();
+  const button = (text: string, act: () => void) => {
+    const b = Object.assign(document.createElement('button'), { textContent: text, onclick: act });
+    bar.append(b);
+    return b;
+  };
+  setView('chase');
+  box.replaceChildren(ground, plane, frame, back, hud, bar);
   box.hidden = false;
-  close = () => { closed = true; clearInterval(timer); map?.remove(); box.hidden = true; box.replaceChildren(); close = undefined; onClose(); };
+  close = () => { closed = true; abort.abort(); clearInterval(timer); map?.remove(); box.hidden = true; box.replaceChildren(); close = undefined; onClose(); };
   back.onclick = () => close?.();
   try {
     const { default: gl } = await import('maplibre-gl');
@@ -38,7 +50,7 @@ export async function openWorld(model: string | undefined, get: () => Live | und
     const start = where();
     if (!start) { hud.textContent = 'No position for this plane'; return; }
     map = new gl.Map({
-      container: ground, center: start, zoom: 13, pitch: 72, maxPitch: 75, bearing: get()?.track ?? 0,
+      container: ground, center: start, zoom: 13, pitch: 72, maxPitch: 85, bearing: get()?.track ?? 0,
       interactive: false, pixelRatio: 1, maxTileCacheSize: 60, fadeDuration: 0,
       style: {
         version: 8,
@@ -47,13 +59,33 @@ export async function openWorld(model: string | undefined, get: () => Live | und
         layers: [{ id: 'sat', type: 'raster', source: 'sat' }],
       },
     });
+    // Point the map and the model the same way for the chosen view.
+    const look = () => {
+      const alt = last?.alt_baro, feet = typeof alt === 'number' ? alt : 0;
+      box.dataset.view = camera.view;
+      plane.setAttribute('camera-orbit', `${camera.azimuth}deg ${camera.tilt}deg ${105 * 2 ** (-camera.zoom / 1.5)}%`);
+      return {
+        bearing: (last?.track ?? 0) - camera.azimuth,
+        pitch: camera.tilt,
+        // Zoom out as the plane climbs.
+        zoom: 15 - Math.min(5, Math.max(0, feet) / 7000) + camera.zoom - (inside() ? 1 : 0),
+      };
+    };
+    const redraw = () => map?.jumpTo(look());
+    const input = controls(box, redraw, abort.signal);
+    const buttons = (Object.keys(labels) as View[]).map(view => button(labels[view], () => {
+      setView(view);
+      buttons.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === labels[view])));
+      redraw();
+    }));
+    buttons[0].setAttribute('aria-pressed', 'true');
+    button('Zoom in', () => input.zoom(0.5));
+    button('Zoom out', () => input.zoom(-0.5));
     const update = () => {
       const pos = where();
-      if (!pos || !map) return;
+      if (!pos || !map || input.busy()) return;
       const alt = last?.alt_baro, feet = typeof alt === 'number' ? alt : 0;
-      // Zoom out as the plane climbs.
-      const zoom = 15 - Math.min(5, Math.max(0, feet) / 7000);
-      map.easeTo({ center: pos, bearing: last?.track ?? 0, zoom, duration: 1000, easing: t => t, essential: true });
+      map.easeTo({ center: pos, ...look(), duration: 1000, easing: t => t, essential: true });
       hud.textContent = `${alt === 'ground' ? 'On ground' : `${feet.toLocaleString()} ft`}, ${Math.round(last?.gs ?? 0)} kt, heading ${Math.round(last?.track ?? 0)}°${model ? '' : ' (A320 stand-in)'}`;
     };
     update();
