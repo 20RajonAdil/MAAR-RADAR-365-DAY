@@ -18,7 +18,6 @@ export function showModel(type = '') {
   const viewer = document.createElement('model-viewer');
   viewer.setAttribute('src', `/models/${id}.glb`);
   viewer.setAttribute('camera-controls', '');
-  viewer.setAttribute('auto-rotate', '');
   viewer.setAttribute('alt', `3D model of ${type}, without airline livery`);
   box.replaceChildren(viewer);
 }

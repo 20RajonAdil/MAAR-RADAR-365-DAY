@@ -11,7 +11,7 @@ interface Aircraft {
   hex: string; lat?: number; lon?: number; flight?: string; r?: string; t?: string;
   alt_baro?: number | 'ground'; nav_qnh?: number; alt_geom?: number; gs?: number; track?: number; baro_rate?: number; squawk?: string;
 }
-interface Entry { data: Aircraft; marker: L.Marker; seen: number; trail: L.LatLng[] }
+interface Entry { data: Aircraft; marker: L.Marker; seen: number; trail: L.LatLng[]; look?: string }
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const map = L.map('map', { worldCopyJump: true, minZoom: 4 }).setView([52.48, -1.89], 8);
@@ -138,7 +138,10 @@ async function refresh() {
       }
       e.data = a; e.seen = now;
       e.trail = [...e.trail.slice(-59), pos];
-      e.marker.setLatLng(pos).setIcon(icon(a));
+      e.marker.setLatLng(pos);
+      // Rebuilding every icon on each update is slow, so only do it when its look changes.
+      const look = `${a.t}|${Math.round((a.track ?? 0) / 5)}|${colour(a)}|${a.hex === selected}`;
+      if (e.look !== look) { e.look = look; e.marker.setIcon(icon(a)); }
     }
     for (const [hex, e] of planes) if (now - e.seen > 30000 && !(tracking && hex === selected)) { e.marker.remove(); planes.delete(hex); }
     const shown = applyFilter();
@@ -165,7 +168,8 @@ $('#open3d').addEventListener('click', () => {
   if (!hex) return;
   const wasTracking = tracking;
   if (!wasTracking) setTracking(true);
-  openWorld(modelId(planes.get(hex)?.data.t), () => planes.get(hex)?.data, () => { if (!wasTracking) setTracking(false); });
+  document.body.classList.add('in3d'); // stops the small model rendering underneath
+  openWorld(modelId(planes.get(hex)?.data.t), () => planes.get(hex)?.data, () => { document.body.classList.remove('in3d'); if (!wasTracking) setTracking(false); });
 });
 $('#track').addEventListener('click', () => setTracking(!tracking));
 map.on('moveend', () => { if (tracking) return; clearTimeout(timer); timer = window.setTimeout(refresh, 600); });

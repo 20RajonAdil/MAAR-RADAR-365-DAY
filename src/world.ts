@@ -28,7 +28,8 @@ export async function openWorld(model: string | undefined, get: () => Live | und
   back.onclick = () => close?.();
   try {
     const C = await load();
-    const terrain = await C.ArcGISTiledElevationTerrainProvider.fromUrl('https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer');
+    const terrain = await C.ArcGISTiledElevationTerrainProvider.fromUrl('https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer')
+      .catch(() => new C.EllipsoidTerrainProvider()); // flat ground if terrain is unavailable
     if (closed) return;
     viewer = new C.Viewer(box, {
       terrainProvider: terrain,
@@ -40,6 +41,12 @@ export async function openWorld(model: string | undefined, get: () => Live | und
       sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false,
     });
     viewer.clock.shouldAnimate = true;
+    // Lighter settings for phones and laptops.
+    viewer.targetFrameRate = 30;
+    viewer.resolutionScale = Math.min(1, 1.25 / window.devicePixelRatio);
+    viewer.scene.globe.maximumScreenSpaceError = 4;
+    viewer.scene.msaaSamples = 1;
+    viewer.scene.fog.density = 0.0004;
     let last: Live | undefined, since = Date.now();
     const position = () => {
       const a = get();
@@ -68,8 +75,8 @@ export async function openWorld(model: string | undefined, get: () => Live | und
     });
     viewer.trackedEntity = plane;
     note.textContent = model ? 'Drag to look around, scroll or pinch to zoom' : 'No model for this type, so an A320 stands in';
-  } catch {
-    note.textContent = '3D world could not load. Check your connection and WebGL support.';
+  } catch (error) {
+    note.textContent = `3D world could not load: ${error instanceof Error ? error.message : String(error)}`;
   }
 }
 export const closeWorld = () => close?.();
